@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My bag | FarmWatch</title>
+  <style>
+    body{font-family:system-ui,sans-serif;margin:0;background:#fff;color:#222}
+    header{background:#f5a623;padding:24px;border-radius:0 0 24px 24px}
+    header a{background:#111;color:#fff;padding:8px 14px;border-radius:20px;text-decoration:none;font-size:14px}
+    h1{margin:16px 0 4px}
+    main{max-width:700px;margin:20px auto;padding:0 16px}
+    .item{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #eee;border-radius:12px;padding:14px;margin-bottom:12px}
+    .item h3{margin:0 0 4px}.meta{color:#666;font-size:14px}
+    .item input{width:60px;padding:6px}
+    .rm{background:none;border:1px solid #c33;color:#c33;border-radius:8px;padding:6px 10px;cursor:pointer}
+    .total{font-size:20px;font-weight:700;text-align:right;margin:16px 0}
+    #place{width:100%;background:#111;color:#fff;border:0;border-radius:12px;padding:14px;font-size:16px;cursor:pointer}
+    #place:disabled{opacity:.5}
+    #msg{text-align:center;color:#666;margin-top:12px}
+  </style>
+</head>
+<body>
+  <header>
+    <a href="customer-dashboard.html">Back to dashboard</a>
+    <h1>My bag</h1>
+    <div>Review your crops, then place your order.</div>
+  </header>
+  <main>
+    <div id="list"></div>
+    <div class="total" id="total"></div>
+    <button id="place">Place order</button>
+    <div id="msg"></div>
+  </main>
+
+<script type="module">
+import { db } from "./firebase.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+const auth = getAuth();
+import { doc, getDoc, collection, addDoc, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getBag, removeFromBag, setQty, clearBag } from "./bag.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const info = i => {
+  const c = i.crop || {};
+  return {
+    cropName: c.cropName || c.name || c.crop || "Crop",
+    farmerName: c.farmerName || "",
+    farmerId: c.farmerId || "",
+    price: Number(c.price || 0),
+    unit: c.unit || "kg",
+    qty: Number(c.qty) || Infinity
+  };
+};
+
+function render() {
+  const bag = getBag();
+  let sum = 0;
+  $("list").innerHTML = bag.length ? bag.map(i => {
+    const d = info(i);
+    sum += d.price * i.quantity;
+    return `<div class="item">
+      <div>
+        <h3>${esc(d.cropName)}</h3>
+        <div class="meta">From ${esc(d.farmerName || "farmer")} &middot; &#8377;${esc(d.price)}/${esc(d.unit)}</div>
+      </div>
+      <div>
+        <input type="number" min="1" max="${d.qty === Infinity ? "" : d.qty}" value="${esc(i.quantity)}" data-id="${esc(i.cropId)}" class="qty">
+        <button class="rm" data-id="${esc(i.cropId)}">Remove</button>
+      </div>
+    </div>`;
+  }).join("") : "<p>Your bag is empty.</p>";
+  $("total").textContent = bag.length ? "Total: ₹" + sum : "";
+  $("place").style.display = bag.length ? "block" : "none";
+}
+
+$("list").addEventListener("click", e => {
+  const b = e.target.closest(".rm");
+  if (!b) return;
+  removeFromBag(b.dataset.id);
+  render();
+});
+$("list").addEventListener("change", e => {
+  const q = e.target.closest(".qty");
+  if (!q) return;
+  const item = getBag().find(x => x.cropId === q.dataset.id);
+const max = item ? info(item).qty : Infinity;
+setQty(q.dataset.id, Math.min(max, Math.max(1, Number(q.value) || 1)));
+  render();
+});
+
+$("place").addEventListener("click", () => {
+  const user = auth.currentUser;
+  if (!user) { $("msg").textContent = "Please log in first."; return; }
+  placeOrder(user);
+});
+
+async function placeOrder(user) {
+  $("place").disabled = true;
+  $("msg").textContent = "Placing your order…";
+  try {
+    const snap = await getDoc(doc(db, "customers", user.uid));
+    const c = snap.exists() ? snap.data() : {};
+    for (const i of getBag()) {
+  const s = await getDoc(doc(db, "crops", i.cropId));
+  const avail = s.exists() ? Number(s.data().quantity ?? s.data().qty ?? 0) : 0;
+  if (i.quantity > avail) {
+    throw new Error(`Only ${avail} ${info(i).unit} of ${info(i).cropName} available`);
+  }
+}
+    for (const i of getBag()) {
+      const d = info(i);
+      await addDoc(collection(db, "orders"), {
+        cropId: i.cropId,
+        cropName: d.cropName,
+        farmerName: d.farmerName,
+        farmerId: d.farmerId,
+        price: d.price,
+        unit: d.unit,
+        quantity: i.quantity,
+        total: d.price * i.quantity,
+        customerId: user.uid,
+        customerName: c.name || "",
+        customerEmail: c.email || user.email || "",
+        customerPhone: c.phone || "",
+        customerAddress: c.address || "",
+        status: "pending",
+        createdAt: serverTimestamp()
+      });
+    }
+    clearBag();
+    location.href = "my-orders.html";
+  } catch (err) {
+    console.error(err);
+    $("msg").textContent = "Could not place order: " + err.message;
+    $("place").disabled = false;
+  }
+}
+
+render();
+</script>
+</body>
+</html>

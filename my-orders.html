@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My orders | FarmWatch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--tomato:#E8412F;--sun:#FFC72C;--leaf:#16894A;--deep:#0E3B2B;--white:#FFFDF7;
+--head:'Bricolage Grotesque','Trebuchet MS',sans-serif;--body:'Figtree','Segoe UI',sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--body);color:var(--deep);background:var(--white);line-height:1.5}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--deep);outline-offset:3px}
+.hero{background:var(--sun);border-radius:0 0 32px 32px;padding:20px 20px 28px}
+.wrap{max-width:860px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.logo{font-family:var(--head);font-weight:800;font-size:1.2rem}
+.logo span{color:var(--tomato)}
+.pill{border:2px solid var(--deep);border-radius:999px;padding:6px 16px;font-weight:600;font-size:.9rem;text-decoration:none;background:transparent;cursor:pointer;font-family:var(--body);color:var(--deep)}
+.pill:hover{background:var(--deep);color:var(--sun)}
+h1{font-family:var(--head);font-weight:800;font-size:clamp(2rem,6vw,2.8rem);line-height:1.1}
+.sub{margin:6px 0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--deep);background:var(--white);color:var(--deep);border-radius:999px;padding:6px 16px;font:600 .9rem var(--body);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--deep);color:var(--white)}
+main{padding:24px 20px 48px}
+.list{display:grid;gap:14px}
+.order{background:#fff;border:2px solid var(--deep);border-radius:18px;padding:16px 18px;display:grid;grid-template-columns:1fr auto;gap:6px 16px;box-shadow:4px 4px 0 var(--deep)}
+.order h2{font-family:var(--head);font-size:1.25rem}
+.meta{font-size:.92rem;color:#3d5a4d}
+.total{font-family:var(--head);font-weight:800;font-size:1.3rem;text-align:right}
+.status{display:inline-block;border-radius:999px;padding:2px 12px;font-size:.85rem;font-weight:600;border:2px solid var(--deep)}
+.s-pending{background:var(--sun)}
+.s-accepted{background:#cfeedd}
+.s-delivered{background:var(--leaf);color:#fff;border-color:var(--leaf)}
+.s-cancelled{background:#eee;color:#666;border-color:#bbb}
+.actions{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+.cancel{border:2px solid var(--tomato);color:var(--tomato);background:transparent;border-radius:999px;padding:4px 14px;font:600 .85rem var(--body);cursor:pointer}
+.cancel:hover{background:var(--tomato);color:#fff}
+.empty{text-align:center;padding:48px 16px}
+.empty h2{font-family:var(--head);font-size:1.4rem;margin-bottom:6px}
+.empty .pill{display:inline-block;margin-top:14px;background:var(--sun)}
+@media (max-width:520px){.order{grid-template-columns:1fr}.total{text-align:left}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="top">
+      <div class="logo">Farm<span>Watch</span></div>
+      <a class="pill" href="customer-dashboard.html">Back to dashboard</a>
+    </div>
+    <h1>My orders</h1>
+    <p class="sub">Track what you ordered directly from farmers.</p>
+    <div class="chips" id="chips" role="group" aria-label="Filter orders by status">
+      <button class="chip" data-f="all" aria-pressed="true">All</button>
+      <button class="chip" data-f="pending" aria-pressed="false">Pending</button>
+      <button class="chip" data-f="accepted" aria-pressed="false">Accepted</button>
+      <button class="chip" data-f="delivered" aria-pressed="false">Delivered</button>
+      <button class="chip" data-f="cancelled" aria-pressed="false">Cancelled</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="list" id="list" aria-live="polite"><p class="empty">Loading your orders...</p></div>
+  </div>
+</main>
+
+<script type="module">
+import { db } from "./firebase.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { collection, query, where, getDocs, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let orders = [];
+let filter = "all";
+
+onAuthStateChanged(getAuth(), user => {
+  if (!user) { location.href = "customer.html"; return; }
+  load(user.uid);
+});
+
+async function load(uid) {
+  try {
+    const snap = await getDocs(query(collection(db, "orders"), where("customerId", "==", uid)));
+    orders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    orders.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    render();
+  } catch (err) {
+    console.error(err);
+    $("list").innerHTML = '<p class="empty">Could not load your orders. Check your connection and refresh.</p>';
+  }
+}
+
+function render() {
+  const shown = filter === "all" ? orders : orders.filter(o => (o.status || "pending") === filter);
+  if (!shown.length) {
+    $("list").innerHTML = orders.length
+      ? '<div class="empty"><h2>No ' + esc(filter) + ' orders</h2><p>Try another filter.</p></div>'
+      : '<div class="empty"><h2>No orders yet</h2><p>Pick a crop from a farmer and place your first order.</p><a class="pill" href="customer-crops.html">Browse crops</a></div>';
+    return;
+  }
+  $("list").innerHTML = shown.map(o => {
+    const status = o.status || "pending";
+    const total = o.total ?? (Number(o.price || 0) * Number(o.quantity || 0));
+    const date = o.createdAt?.toDate ? o.createdAt.toDate().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+    return `<article class="order">
+      <div>
+        <h2>${esc(o.cropName || "Crop")}</h2>
+        <p class="meta">From ${esc(o.farmerName || "farmer")} &middot; ${esc(o.quantity)} ${esc(o.unit || "")}${date ? " &middot; " + esc(date) : ""}</p>
+      </div>
+      <div class="total">&#8377;${esc(total)}</div>
+      <div class="actions">
+        <span class="status s-${esc(status)}">${esc(status)}</span>
+        ${status === "pending" ? `<button class="cancel" data-id="${esc(o.id)}">Cancel order</button>`: ""}
+      </div>
+        </article>`;
+  }).join("");
+}
+
+$("chips").addEventListener("click", e => {
+  const b = e.target.closest(".chip");
+  if (!b) return;
+  filter = b.dataset.f;
+  document.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c === b));
+  render();
+});
+
+$("list").addEventListener("click", async e => {
+  const b = e.target.closest(".cancel");
+  if (!b || !confirm("Cancel this order?")) return;
+  b.disabled = true;
+  try {
+    await updateDoc(doc(db, "orders", b.dataset.id), { status: "cancelled" });
+    const o = orders.find(x => x.id === b.dataset.id);
+    if (o) o.status = "cancelled";
+    render();
+  } catch (err) {
+    console.error(err);
+    b.disabled = false;
+    alert("Could not cancel the order. Try again.");
+  }
+});
+</script>
+</body>
+</html> 

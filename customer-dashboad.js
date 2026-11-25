@@ -43,7 +43,7 @@ window.logout = async function () {
 
 // Navigate to a crop's products page
 window.exploreCrop = (crop) => {
-  window.location.href = "crop-products.html?crop=" + encodeURIComponent(crop);
+  window.location.href = "customer-crops.html?crop=" + encodeURIComponent(crop);
 };
 
 // Live crop list

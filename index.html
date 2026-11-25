@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head> 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FarmWatch: Buy crops straight from the farmer</title>
+<link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
@@ -149,7 +150,7 @@ footer a{margin-left:1.2rem;opacity:.85} footer a:hover{opacity:1}
     <div class="band farmer">
       <h2>Grow it. List it. Sell it.</h2>
       <p>Create a free farmer account and reach customers today.</p>
-      <a class="btn btn-sun" href="farmer.html">Register as a farmer</a>
+      <a class="btn btn-sun" href="FARMWATCH/farmer.html">Register as a farmer</a>
     </div>
     <div class="band customer">
       <h2>Know who grew your food.</h2>
@@ -162,26 +163,29 @@ footer a{margin-left:1.2rem;opacity:.85} footer a:hover{opacity:1}
 <footer>
   <div class="wrap">
     <strong>FarmWatch</strong>
-    <div><a href="farmer.html">Farmers</a><a href="customer.html">Customers</a><a href="admin.html">Admin</a></div>
+    <div><a href="FARMWATCH/farmer.html">Farmers</a><a href="customer.html">Customers</a><a href="admin.html">Admin</a></div>
   </div>
 </footer>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // 1. PASTE YOUR OWN FIREBASE CONFIG HERE (must include databaseURL)
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT.firebaseapp.com",
-  databaseURL: "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
-  projectId: "YOUR_PROJECT",
-  appId: "YOUR_APP_ID"
+  
+    apiKey: "AIzaSyAzEciHKeJzZmihMWsZVYvh4jNz-OrspVA",
+    authDomain: "farm-watch-50535.firebaseapp.com",
+    projectId: "farm-watch-50535",
+    storageBucket: "farm-watch-50535.firebasestorage.app",
+    messagingSenderId: "695242174342",
+    appId: "1:695242174342:web:5bf655f5096acaa3b14607",
+    measurementId: "G-731TSKEK9W"
 };
 // 2. The database path where farmers save crops
 const CROPS_PATH = "crops";
 
-const db = getDatabase(initializeApp(firebaseConfig));
+const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 
@@ -199,12 +203,13 @@ const norm = (id, c) => ({
   time: Number(c.createdAt || c.timestamp) || 0
 });
 
-onValue(ref(db, CROPS_PATH), snap => {
+onSnapshot(collection(db, CROPS_PATH), snap => {
   crops = [];
-  snap.forEach(ch => { crops.push(norm(ch.key, ch.val())); });
+  snap.forEach(d => { crops.push(norm(d.id, d.data())); });
   render();
-}, () => {
-  $("grid").innerHTML = '<p class="msg">Could not load crops. Check your Firebase config and database rules.</p>';
+}, err => {
+  console.error(err);
+  $("grid").innerHTML = '<p class="msg">Could not load crops. Check your Firebase config.</p>';
   $("board").innerHTML = "";
 });
 
@@ -219,9 +224,9 @@ function render() {
     <article class="card">
       <h3>${esc(c.name)}</h3>
       <div class="p">₹${esc(c.price)}/${esc(c.unit)}</div>
-      ${c.qty !== "" ? <div class="meta">${esc(c.qty)} ${esc(c.unit)} available</div> : ""}
-      ${c.farmer ? <div class="meta">Grown by ${esc(c.farmer)}</div> : ""}
-      ${c.place ? <div class="meta">${esc(c.place)}</div> : ""}
+    ${c.qty !== "" ? `<div class="meta">${esc(c.qty)} ${esc(c.unit)} available</div>` : ""}
+    ${c.farmer ? `<div class="meta">Grown by ${esc(c.farmer)}</div>` : ""}
+    ${c.place ? `<div class="meta">${esc(c.place)}</div>` : ""}
       <a class="btn" href="customer.html">Order this crop</a>
     </article>`).join("")
     : '<p class="msg">' + (crops.length ? "No crops match your search." : "No crops listed yet. Farmers can add the first listing.") + "</p>";

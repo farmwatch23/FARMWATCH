@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Profile | FarmWatch</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f1f8e9; margin: 0; color: #1b3a1f; }
+    header { background: #2e7d32; color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
+    header a { color: #fff; text-decoration: none; font-weight: 600; }
+    .card { max-width: 460px; margin: 28px auto; background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 4px 14px rgba(0,0,0,.1); }
+    .avatar { width: 80px; height: 80px; border-radius: 50%; background: #66bb6a; color: #fff; font-size: 34px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px; }
+    h2 { text-align: center; margin: 0 0 18px; }
+    label { display: block; margin: 12px 0 4px; font-weight: 600; font-size: 14px; }
+    input, textarea { width: 100%; padding: 10px; border: 1px solid #c5d9c6; border-radius: 8px; font-size: 15px; box-sizing: border-box; }
+    input:disabled { background: #eef2ee; color: #666; }
+    button { margin-top: 18px; width: 100%; padding: 12px; border: 0; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; }
+    #saveBtn { background: #2e7d32; color: #fff; }
+    #logoutBtn { background: #e53935; color: #fff; }
+    #msg { text-align: center; margin-top: 12px; font-size: 14px; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>🌾 FarmWatch</strong>
+    <a href="customer-dashboard.html">← Dashboard</a>
+  </header>
+
+  <div class="card">
+    <div class="avatar" id="avatar">?</div>
+    <h2 id="title">My Profile</h2>
+
+    <label for="name">Full name</label>
+    <input id="name" type="text">
+
+    <label for="email">Email</label>
+    <input id="email" type="email" disabled>
+
+    <label for="phone">Phone</label>
+    <input id="phone" type="tel">
+
+    <label for="address">Address</label>
+    <textarea id="address" rows="3"></textarea>
+
+    <button id="saveBtn">Save Changes</button>
+    <button id="logoutBtn">Log Out</button>
+    <div id="msg"></div>
+  </div>
+
+  <script type="module">
+    import { db } from "./firebase.js";
+    import { getAuth, onAuthStateChanged, signOut }
+      from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { doc, getDoc, setDoc }
+      from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const auth = getAuth();
+    const $ = id => document.getElementById(id);
+    const msg = (t, ok = true) => { $("msg").textContent = t; $("msg").style.color = ok ? "#2e7d32" : "#c62828"; };
+
+    onAuthStateChanged(auth, async user => {
+      if (!user) { location.href = "customer.html"; return; }
+      $("email").value = user.email;
+      try {
+        // customer profile is stored in the "customers" collection, doc id = user uid
+        const snap = await getDoc(doc(db, "customers", user.uid));
+        const d = snap.exists() ? snap.data() : {};
+        $("name").value = d.name || "";
+        $("phone").value = d.phone || "";
+        $("address").value = d.address || "";
+        const shown = d.name || user.email;
+        $("title").textContent = shown;
+        $("avatar").textContent = shown.charAt(0).toUpperCase();
+      } catch (e) {
+        msg("Could not load profile: " + e.message, false);
+      }
+    });
+
+    $("saveBtn").addEventListener("click", async () => {
+      const user = auth.currentUser;
+      if (!user) return;
+      const name = $("name").value.trim();
+      if (!name) { msg("Name cannot be empty.", false); return; }
+      try {
+        await setDoc(doc(db, "customers", user.uid), {
+          name,
+          email: user.email,
+          phone: $("phone").value.trim(),
+          address: $("address").value.trim()
+        }, { merge: true });
+        $("title").textContent = name;
+        $("avatar").textContent = name.charAt(0).toUpperCase();
+        msg("Profile updated ✔️");
+      } catch (e) {
+        msg("Save failed: " + e.message, false);
+      }
+    });
+
+    $("logoutBtn").addEventListener("click", async () => {
+      await signOut(auth);
+      location.href = "customer.html";
+    });
+  </script>
+</body>
+</html>

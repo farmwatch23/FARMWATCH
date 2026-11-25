@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crops Marketplace | FarmWatch</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,sans-serif;background:#fffaf0;color:#2b2200}
+  .hero{background:linear-gradient(135deg,#f6b500,#e8a800);padding:20px 24px 26px;border-radius:0 0 28px 28px}
+  .top{display:flex;justify-content:space-between;align-items:center;max-width:1100px;margin:0 auto}
+  .logo{font-size:22px;font-weight:800}.logo span{color:#c62828}
+  .nav a,.nav button{border:2px solid #2b2200;background:transparent;border-radius:20px;padding:7px 14px;font-weight:700;cursor:pointer;text-decoration:none;color:#2b2200;font-size:14px;margin-left:6px}
+  .wrap{max-width:1100px;margin:0 auto}
+  h1{margin:18px 0 4px;font-size:38px}
+  .sub{margin:0 0 14px}
+  .filters{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:2px solid #2b2200;background:#fff;border-radius:20px;padding:7px 16px;font-weight:700;cursor:pointer}
+  .chip.active{background:#2b2200;color:#fff}
+  #search{flex:1;min-width:200px;padding:9px 14px;border:2px solid #2b2200;border-radius:20px;font-size:15px}
+  main{max-width:1100px;margin:22px auto;padding:0 16px}
+  #count{margin:0 0 12px;font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+  .card{background:#fff;border-radius:16px;padding:18px;box-shadow:0 3px 12px rgba(0,0,0,.1);display:flex;flex-direction:column;gap:6px}
+  .tag{align-self:flex-start;background:#2e7d32;color:#fff;border-radius:12px;padding:3px 12px;font-size:13px;font-weight:700;text-transform:capitalize}
+  .card h3{margin:6px 0 0;font-size:22px;text-transform:capitalize}
+  .price{font-size:22px;font-weight:800;color:#c62828}
+  .muted{color:#6b5d2e;font-size:14px}
+  .buy{margin-top:auto;background:#2e7d32;color:#fff;border:0;border-radius:10px;padding:11px;font-weight:700;font-size:15px;cursor:pointer}
+  .buy:disabled{background:#aaa;cursor:not-allowed}
+  .state{text-align:center;padding:50px 10px;font-size:16px}
+  .err{color:#c62828}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:16px}
+  .modal.show{display:flex}
+  .box{background:#fff;border-radius:16px;padding:22px;width:100%;max-width:380px}
+  .box h2{margin:0 0 6px;text-transform:capitalize}
+  .box label{display:block;margin:12px 0 4px;font-weight:600;font-size:14px}
+  .box input{width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:15px}
+  .total{margin:14px 0;font-size:18px;font-weight:800}
+  .row{display:flex;gap:8px}.row button{flex:1;padding:11px;border:0;border-radius:10px;font-weight:700;cursor:pointer}
+  #confirm{background:#2e7d32;color:#fff}#cancel{background:#eee}
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#2b2200;color:#fff;padding:12px 20px;border-radius:24px;display:none}
+</style>
+</head>
+<body>
+<div class="hero">
+  <div class="top">
+    <div class="logo">Farm<span>Watch</span></div>
+    <div class="nav"><a href="my-bag.html">🛒 Bag <span id="bagCount"></span></a><a href="my-orders.html">My Orders</a><a href="customer-dashboard.html">Back to dashboard</a></div>
+  </div>
+  <div class="wrap">
+    <h1>Crops Marketplace</h1>
+    <p class="sub">Fresh crops listed directly by farmers. Pick one and place your order.</p>
+    <div class="filters" id="filters">
+      <button class="chip active" data-crop="all">All</button>
+      <button class="chip" data-crop="paddy">Paddy</button>
+      <button class="chip" data-crop="maize">Maize</button>
+      <button class="chip" data-crop="cotton">Cotton</button>
+      <input id="search" placeholder="Search by farmer, crop or village">
+    </div>
+  </div>
+</div>
+
+<main>
+  <p id="count"></p>
+  <div id="grid" class="grid"></div>
+  <div id="state" class="state">Loading crops…</div>
+</main>
+
+<div class="modal" id="modal">
+  <div class="box">
+    <h2 id="mCrop"></h2>
+    <div class="muted" id="mFarmer"></div>
+    <label for="mQty">Quantity</label>
+    <input id="mQty" type="number" min="1" value="1">
+    <div class="total" id="mTotal"></div>
+    <div class="row"><button id="cancel">Cancel</button><button id="confirm">Place order</button></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script type="module">
+import { db } from "./firebase.js";
+import { getAuth, onAuthStateChanged }
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { collection, onSnapshot, doc, getDoc, addDoc, serverTimestamp }
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { addToBag, getBag} from "./bag.js";
+
+const auth = getAuth();
+const $ = id => document.getElementById(id);
+let listings = [], activeCrop = new URLSearchParams(location.search).get("crop")?.toLowerCase() || "all";
+let user = null, customerName = "", selected = null;
+const updateBagCount = () => {
+  const n = getBag().length;
+  const el = document.getElementById("bagCount");
+  if (el) el.textContent = n ? `(${n})` : "";
+};
+updateBagCount();
+
+// Same source as index.html: the top-level "crops" collection
+const pick = (o, keys, def = "") => { for (const k of keys) if (o && o[k] !== undefined && o[k] !== "") return o[k]; return def; };
+
+function normalize(c) {
+  return {
+    cropId: c.id,
+    farmerId: pick(c, ["farmerId", "uid", "ownerId", "userId"], ""),
+    farmer: pick(c, ["farmerName", "farmer", "ownerName", "sellerName", "farmer_name"], "Farmer"),
+    village: pick(c, ["village", "location", "place", "district", "farmerVillage"], ""),
+    crop: String(pick(c, ["cropName", "crop", "cropType", "type", "name", "title"], "")).trim(),
+    price: Number(pick(c, ["price", "pricePerKg", "rate", "pricePerQuintal", "pricePerUnit"], 0)),
+    qty: Number(pick(c, ["quantity", "qty", "available", "stock", "quantityAvailable"], 0)),
+    unit: pick(c, ["unit"], "kg")
+  };
+}
+
+function load() {
+  onSnapshot(collection(db, "crops"), snap => {
+    listings = snap.docs.map(d => normalize({ id: d.id, ...d.data() })).filter(l => l.crop);
+    render();
+  }, e => {
+    $("state").style.display = "block";
+    $("state").innerHTML = `<span class="err">Could not load crops: ${e.message}</span>`;
+  });
+}
+let list = [];
+function render() {
+  const q = $("search").value.trim().toLowerCase();
+   list = listings.filter(l =>
+    (activeCrop === "all" || l.crop.toLowerCase() === activeCrop) &&
+    (!q || `${l.farmer} ${l.village} ${l.crop}`.toLowerCase().includes(q)));
+  $("grid").innerHTML = list.map((l, i) => `
+    <div class="card">
+      <span class="tag">${l.crop}</span>
+      <h3>${l.farmer}</h3>
+      <div class="muted">📍 ${l.village || "Village not given"}</div>
+      <div class="price">₹${l.price || "—"} <span class="muted">/ ${l.unit}</span></div>
+      <div class="muted">Available: ${l.qty || "—"} ${l.unit}</div>
+      <button class="buy" data-i="${listings.indexOf(l)}" ${l.qty <= 0 && l.qty !== 0 ? "disabled" : ""}>Order now</button>
+      <button class="bag-btn" data-b="${i}">Add to bag</button>
+    </div>`).join("");
+  $("count").textContent = `${list.length} listing${list.length === 1 ? "" : "s"} found`;
+  $("state").style.display = list.length ? "none" : "block";
+  $("state").textContent = "No crops found. Try another filter.";
+}
+$("grid").addEventListener("click", e => {
+  const b = e.target.closest(".bag-btn");
+  if (!b) return;
+  const l = list[Number(b.dataset.b)];
+  if (!l) return;
+  addToBag({
+    cropId: l.id || (l.crop + "-" + l.farmer),
+    quantity: 1,
+    crop: {
+      cropName: l.crop,
+      farmerName: l.farmer,
+      farmerId: l.farmerId || l.uid || "",
+      price: Number(l.price),
+      unit: l.unit,
+      qty: Number(l.qty)
+    }
+  });
+  b.textContent = "Added ✓";
+  updateBagCount();
+});
+
+// Filters
+document.querySelectorAll(".chip").forEach(b => {
+  if (b.dataset.crop === activeCrop) { document.querySelector(".chip.active")?.classList.remove("active"); b.classList.add("active"); }
+  b.addEventListener("click", () => {
+    document.querySelector(".chip.active")?.classList.remove("active");
+    b.classList.add("active"); activeCrop = b.dataset.crop; render();
+  });
+});
+$("search").addEventListener("input", render);
+
+// Order modal
+const updateTotal = () => { $("mTotal").textContent = "Total: ₹" + ((Number($("mQty").value) || 0) * selected.price); };
+$("grid").addEventListener("click", e => {
+  const btn = e.target.closest(".buy"); if (!btn) return;
+  selected = listings[btn.dataset.i];
+  $("mCrop").textContent = selected.crop;
+  $("mFarmer").textContent = `${selected.farmer} • ${selected.village}`;
+  $("mQty").value = 1; updateTotal();
+  $("modal").classList.add("show");
+});
+$("mQty").addEventListener("input", updateTotal);
+$("cancel").addEventListener("click", () => $("modal").classList.remove("show"));
+
+const toast = t => { $("toast").textContent = t; $("toast").style.display = "block"; setTimeout(() => $("toast").style.display = "none", 2600); };
+
+$("confirm").addEventListener("click", async () => {
+  const qty = Number($("mQty").value);
+  if (!qty || qty < 1) return toast("Enter a valid quantity");
+  if (selected.qty && qty > selected.qty) return toast("Only " + selected.qty + " " + selected.unit + " available");
+  try {
+    await addDoc(collection(db, "orders"), {
+      customerId: user.uid, customerName, customerEmail: user.email,
+      farmerId: selected.farmerId, farmerName: selected.farmer,
+      crop: selected.crop, quantity: qty, unit: selected.unit,
+      pricePerUnit: selected.price, total: qty * selected.price,
+      status: "pending", createdAt: serverTimestamp()
+    });
+    $("modal").classList.remove("show");
+    toast("Order placed ✔ Check My Orders");
+  } catch (e) { toast("Order failed: " + e.message); }
+});
+
+// Require login, then load
+onAuthStateChanged(auth, async u => {
+  if (!u) { location.href = "customer.html"; return; }
+  user = u;
+  try { const s = await getDoc(doc(db, "customers", u.uid)); customerName = s.exists() ? s.data().name || "" : ""; } catch (_) {}
+  load();
+});
+</script>
+</body>
+</html>

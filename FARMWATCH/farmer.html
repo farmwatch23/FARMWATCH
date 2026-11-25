@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Farmers: Register or log in | FarmWatch</title>
+<link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
@@ -92,7 +93,7 @@ input{font:inherit;padding:.75rem 1rem;border:3px solid var(--deep);border-radiu
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getDatabase, ref, set, get } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 
 const firebaseConfig = {
@@ -105,11 +106,11 @@ const firebaseConfig = {
     measurementId: "G-731TSKEK9W"
 };
 
-const DASHBOARD = "dashboard.html";
+const DASHBOARD = "../dashboard.html";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getDatabase(app);
+const db = getFirestore(app);
 const $ = id => document.getElementById(id);
 let busy = false;
 
@@ -140,7 +141,7 @@ $("regForm").addEventListener("submit", async e => {
   e.preventDefault(); busy = true; $("rBtn").disabled = true; show("Creating your account…", true);
   try {
     const cred = await createUserWithEmailAndPassword(auth, $("rEmail").value.trim(), $("rPass").value);
-    await set(ref(db, "farmers/" + cred.user.uid), {
+    await setDoc(doc(db, "farmers", cred.user.uid), {
       name: $("rName").value.trim(),
       phone: $("rPhone").value.trim(),
       place: $("rPlace").value.trim(),
@@ -157,7 +158,7 @@ $("logForm").addEventListener("submit", async e => {
   e.preventDefault(); busy = true; $("lBtn").disabled = true; show("Logging in…", true);
   try {
     const cred = await signInWithEmailAndPassword(auth, $("lEmail").value.trim(), $("lPass").value);
-    const snap = await get(ref(db, "farmers/" + cred.user.uid));
+    const snap = await getDoc(doc(db, "farmers", cred.user.uid));
     if (!snap.exists()) {
       await signOut(auth);
       show("This is not a farmer account. Customers log in on the customer page.");

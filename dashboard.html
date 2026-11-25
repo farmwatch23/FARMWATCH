@@ -31,6 +31,7 @@ h1{font-family:var(--head);font-weight:800;font-size:clamp(2rem,5vw,3.4rem);line
 .panel{border:3px solid var(--deep);border-radius:28px;padding:1.5rem}
 .panel.form{background:var(--mint);position:sticky;top:1rem}
 h2{font-family:var(--head);font-weight:800;font-size:1.6rem;letter-spacing:-.02em;margin-bottom:1rem}
+.block+.block{margin-top:2.4rem}
 form{display:grid;gap:.9rem}
 label{font-weight:600;display:grid;gap:.3rem}
 input,select{font:inherit;padding:.7rem 1rem;border:3px solid var(--deep);border-radius:14px;color:var(--deep);background:var(--white);width:100%}
@@ -49,7 +50,12 @@ input,select{font:inherit;padding:.7rem 1rem;border:3px solid var(--deep);border
 .crop h3{font-family:var(--head);font-size:1.4rem;line-height:1.1}
 .crop .meta{opacity:.8}
 .crop .price{font-family:var(--head);font-weight:800;font-size:1.3rem}
-.acts{display:flex;gap:.5rem}
+.acts{display:flex;gap:.5rem;flex-wrap:wrap}
+.order{background:var(--white)}
+.order .who{font-weight:600}
+.order a{font-weight:600}
+.tag{display:inline-block;font-weight:600;font-size:.9rem;padding:.1rem .7rem;border-radius:999px;border:2px solid var(--deep);margin-left:.4rem;vertical-align:middle;background:var(--sun)}
+.tag.accepted{background:#CFE6FF}.tag.completed{background:var(--mint)}.tag.rejected{background:#FFD9D3}
 .empty{border:3px dashed var(--deep);border-radius:22px;padding:1.5rem;font-weight:600}
 [hidden]{display:none!important}
 @media (max-width:860px){.layout{grid-template-columns:1fr}.panel.form{position:static}}
@@ -68,7 +74,10 @@ input,select{font:inherit;padding:.7rem 1rem;border:3px solid var(--deep);border
     </nav>
     <h1 id="hello">Your dashboard</h1>
     <p class="sub">Add your crops here. They show up on the marketplace right away.</p>
-    <div class="stats"><div class="stat"><b id="statCount">0</b>crops listed</div></div>
+    <div class="stats">
+      <div class="stat"><b id="statCount">0</b>crops listed</div>
+      <div class="stat"><b id="statNew">0</b>new orders</div>
+    </div>
   </div>
 </header>
 
@@ -90,10 +99,17 @@ input,select{font:inherit;padding:.7rem 1rem;border:3px solid var(--deep);border
     <p class="msg" id="msg" role="alert"></p>
   </section>
 
-  <section aria-labelledby="listTitle">
-    <h2 id="listTitle">Your listings</h2>
-    <div class="list" id="list"><p class="empty">Loading…</p></div>
-  </section>
+  <div>
+    <section class="block" aria-labelledby="orderTitle">
+      <h2 id="orderTitle">Customer orders</h2>
+      <div class="list" id="orders"><p class="empty">Loading…</p></div>
+    </section>
+
+    <section class="block" aria-labelledby="listTitle">
+      <h2 id="listTitle">Your listings</h2>
+      <div class="list" id="list"><p class="empty">Loading…</p></div>
+    </section>
+  </div>
 </main>
 
 <script type="module">
@@ -118,7 +134,7 @@ const db = getFirestore(app);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 
-let me = null, crops = {}, editingId = null;
+let me = null, crops = {}, orders = {}, editingId = null;
 
 function show(text, ok) { $("msg").textContent = text; $("msg").className = "msg" + (ok ? " ok" : ""); }
 
@@ -139,6 +155,7 @@ onAuthStateChanged(auth, async user => {
     me = { uid: user.uid, name: f.name || "Farmer", place: f.place || "" };
     $("hello").textContent = "Hello, " + me.name.split(" ")[0];
     listen();
+    listenOrders();
   } catch (e) { $("list").innerHTML = '<p class="empty">Could not load your account. Check your connection and refresh.</p>'; }
 });
 
@@ -149,6 +166,15 @@ function listen() {
     snap.forEach(d => { crops[d.id] = d.data(); });
     render();
   }, () => { $("list").innerHTML = '<p class="empty">Could not load your crops. Check your Firestore rules.</p>'; });
+}
+
+function listenOrders() {
+  const q = query(collection(db, "orders"), where("farmerId", "==", me.uid));
+  onSnapshot(q, snap => {
+    orders = {};
+    snap.forEach(d => { orders[d.id] = d.data(); });
+    renderOrders();
+  }, () => { $("orders").innerHTML = '<p class="empty">Could not load your orders. Check your Firestore rules.</p>'; });
 }
 
 function render() {
@@ -168,6 +194,54 @@ function render() {
     </article>`).join("")
     : '<p class="empty">No crops yet. Add your first crop using the form.</p>';
 }
+
+const LABEL = { pending: "New", accepted: "Accepted", rejected: "Declined", completed: "Delivered" };
+
+function orderActions(id, status) {
+  const b = (act, text, cls) => `<button class="btn ${cls} small" data-oact="${act}" data-id="${esc(id)}">${text}</button>`;
+  if (status === "pending") return b("accepted", "Accept order", "") + b("rejected", "Decline", "ghost");
+  if (status === "accepted") return b("completed", "Mark as delivered", "");
+  return "";
+}
+
+function renderOrders() {
+  const items = Object.entries(orders).sort((a, b) => {
+    const ta = a[1].createdAt?.toMillis ? a[1].createdAt.toMillis() : 0;
+    const tb = b[1].createdAt?.toMillis ? b[1].createdAt.toMillis() : 0;
+    return tb - ta;
+  });
+  $("statNew").textContent = items.filter(([, o]) => (o.status || "pending") === "pending").length;
+
+  $("orders").innerHTML = items.length ? items.map(([id, o]) => {
+    const status = o.status || "pending";
+    const total = o.total ?? (Number(o.price) * Number(o.quantity));
+    const dt = o.createdAt?.toDate ? o.createdAt.toDate() : null;
+    const when = dt ? dt.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+    const phone = String(o.customerPhone || "").replace(/[^\d+]/g, "");
+    return `
+      <article class="crop order">
+        <div>
+          <h3>${esc(o.cropName || o.crop || "Crop")}<span class="tag ${esc(status)}">${esc(LABEL[status] || status)}</span></h3>
+          <div class="price">${esc(o.quantity)} ${esc(o.unit || "kg")} · ₹${esc(total)}</div>
+          <div class="who">${esc(o.customerName || "Customer")}${phone ? ` · <a href="tel:${phone}">${esc(phone)}</a>` : ""}</div>
+          ${o.customerEmail ? `<div class="meta">${esc(o.customerEmail)}</div>` : ""}
+          ${o.customerAddress ? `<div class="meta">${esc(o.customerAddress)}</div>` : ""}
+          ${o.note ? `<div class="meta">Note: ${esc(o.note)}</div>` : ""}
+          <div class="meta">${esc(when)}</div>
+        </div>
+        <div class="acts">${orderActions(id, status)}</div>
+      </article>`;
+  }).join("") : '<p class="empty">No orders yet. When a customer orders one of your crops, it will show up here.</p>';
+}
+
+$("orders").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-oact]"); if (!b) return;
+  const id = b.dataset.id, status = b.dataset.oact;
+  if (status === "rejected" && !confirm("Decline this order?")) return;
+  b.disabled = true;
+  try { await updateDoc(doc(db, "orders", id), { status, updatedAt: Date.now() }); }
+  catch (err) { b.disabled = false; alert("Could not update the order. Please try again."); }
+});
 
 $("list").addEventListener("click", async e => {
   const b = e.target.closest("button[data-act]"); if (!b) return;

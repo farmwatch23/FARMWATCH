@@ -106,20 +106,20 @@
     <div class="card">
         <h2>🌽 Maize</h2>
         <p>Explore Maize crops.</p>
-        <button onclick="exploreCrop('Maize')">Explore</button>
+        <button onclick="exploreCrop('maize')">Explore</button>
     </div>
 
     <div class="card">
         <h2>🌿 Cotton</h2>
         <p>Explore Cotton crops.</p>
-        <button onclick="exploreCrop('cutton')">Explore</button>
+        <button onclick="exploreCrop('cotton')">Explore</button>
     </div>
 
 </section>
 
 <section class="options">
     <h2>My Farmwatch</h2>
-        <button onclick="location.href='crop-products.html'">🛒 Buy Crops</button>
+ <button onclick="location.href='customer-crops.html'">🛒 Buy Crops</button>
 <button onclick="location.href='my-orders.html'">📦 My Orders</button>
 <button onclick="location.href='my-profile.html'">👤 My Profile</button>
 </section>
@@ -131,7 +131,7 @@
 <script>
 function exploreCrop(crop) {
     window.location.href =
-        "crop-products.html?crop=" + encodeURIComponent(crop);
+        "customer-crops.html?crop=" + encodeURIComponent(crop);
 }
 </script>
 </body>
