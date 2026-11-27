@@ -163,7 +163,7 @@ footer a{margin-left:1.2rem;opacity:.85} footer a:hover{opacity:1}
 <footer>
   <div class="wrap">
     <strong>FarmWatch</strong>
-    <div><a href="FARMWATCH/farmer.html">Farmers</a><a href="customer.html">Customers</a><a href="admin.html">Admin</a></div>
+    <div><a href="about.html" class="about-btn">About us</a><a href="FARMWATCH/farmer.html">Farmers</a><a href="customer.html">Customers</a><a href="admin.html">Admin</a></div>
   </div>
 </footer>
 
@@ -189,7 +189,7 @@ const db = getFirestore(initializeApp(firebaseConfig));
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 
-let crops = [];
+let crops = [];                                       
 
 // Accepts several common field names so it works with your existing data
 const norm = (id, c) => ({

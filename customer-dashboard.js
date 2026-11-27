@@ -7,7 +7,12 @@ import {
 import {
   getFirestore,
   collection,
-  onSnapshot
+  onSnapshot,
+  doc,
+  getDoc,
+  query,
+  where,
+  getDocs
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -25,11 +30,25 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 // Show customer details, or redirect if not logged in
-onAuthStateChanged(auth, (user) => {
+onAuthStateChanged(auth, async (user) => {
   if (user) {
-    document.getElementById("customerName").textContent =
-      user.displayName || "Customer";
     document.getElementById("customerEmail").textContent = user.email;
+
+    let name = user.displayName || "Customer";
+    try {
+      let snap = await getDoc(doc(db, "customers", user.uid));
+      let data = snap.exists() ? snap.data() : null;
+
+      if (!data) {
+        const q = query(collection(db, "customers"), where("email", "==", user.email));
+        const res = await getDocs(q);
+        if (!res.empty) data = res.docs[0].data();
+      }
+      if (data) name = data.name || data.fullName || name;
+    } catch (e) {
+      console.error(e);
+    }
+    document.getElementById("customerName").textContent = name;
   } else {
     window.location.href = "customer.html";
   }

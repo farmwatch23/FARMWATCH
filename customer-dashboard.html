@@ -5,75 +5,225 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Farmwatch Customer Dashboard</title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+
     <style>
-        body {
-            margin: 0;
-            font-family: Arial, sans-serif;
-            background: #f1f8f1;
+        :root {
+            --field: #1d5a33;
+            --field-dark: #123d22;
+            --sprout: #e6f0df;
+            --page: #f3f7ef;
+            --ink: #1c2a20;
+            --muted: #55665a;
+            --paddy: #d6a62f;
+            --maize: #e98a2b;
+            --cotton: #7fa3b8;
+            --white: #ffffff;
+            --radius: 14px;
         }
 
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: "Nunito Sans", Arial, sans-serif;
+            background: var(--page);
+            color: var(--ink);
+            line-height: 1.6;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        h1, h2, h3 {
+            font-family: "Bricolage Grotesque", Arial, sans-serif;
+            line-height: 1.15;
+            margin: 0;
+        }
+
+        main { flex: 1; }
+
+        /* ---------- Header ---------- */
         header {
-            background: #176b35;
-            color: white;
-            padding: 20px;
+            background: var(--field);
+            color: var(--white);
+            padding: 16px 5vw;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 16px;
         }
 
-        header h2 {
-            margin: 0;
+        .brand {
+            font-family: "Bricolage Grotesque", Arial, sans-serif;
+            font-size: 1.4rem;
+            font-weight: 800;
+            letter-spacing: 0.01em;
         }
 
+        /* ---------- Buttons ---------- */
+        .btn {
+            display: inline-block;
+            background: var(--field);
+            color: var(--white);
+            border: 2px solid var(--field);
+            padding: 11px 22px;
+            border-radius: 999px;
+            font: 700 0.95rem "Nunito Sans", Arial, sans-serif;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s, border-color 0.2s;
+        }
+
+        .btn:hover { background: var(--field-dark); border-color: var(--field-dark); }
+
+        .btn-light {
+            background: transparent;
+            color: var(--white);
+            border-color: rgba(255, 255, 255, 0.7);
+        }
+
+        .btn-light:hover { background: var(--white); color: var(--field); border-color: var(--white); }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--field);
+        }
+
+        .btn-outline:hover { background: var(--field); color: var(--white); }
+
+        :focus-visible {
+            outline: 3px solid var(--paddy);
+            outline-offset: 3px;
+        }
+
+        /* ---------- Welcome ---------- */
         .welcome {
+            background: linear-gradient(180deg, var(--sprout) 0%, var(--page) 100%);
             text-align: center;
-            padding: 35px 10px;
+            padding: 56px 5vw 40px;
         }
 
         .welcome h1 {
-            color: #176b35;
+            color: var(--field-dark);
+            font-size: clamp(1.9rem, 5vw, 2.9rem);
+            font-weight: 800;
+        }
+
+        .welcome p {
+            margin: 10px auto 0;
+            max-width: 52ch;
+            color: var(--muted);
+            font-size: 1.05rem;
+        }
+
+        .email-pill {
+            display: inline-block;
+            margin-top: 18px;
+            padding: 6px 16px;
+            background: var(--white);
+            border: 1px solid #cfdcc8;
+            border-radius: 999px;
+            font-size: 0.92rem;
+            color: var(--ink);
+        }
+
+        .email-pill:empty,
+        .email-pill:has(#customerEmail:empty) { display: none; }
+
+        /* ---------- Crop cards ---------- */
+        .section-title {
+            text-align: center;
+            font-size: clamp(1.4rem, 3.5vw, 1.9rem);
+            color: var(--field-dark);
+            margin: 24px 5vw 8px;
         }
 
         .categories {
-            display: flex;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 280px));
             justify-content: center;
-            flex-wrap: wrap;
-            gap: 25px;
-            padding: 20px;
+            gap: 24px;
+            padding: 24px 5vw 40px;
         }
 
         .card {
-            background: white;
-            width: 220px;
-            padding: 25px;
+            background: var(--white);
+            border-radius: var(--radius);
+            border-top: 6px solid var(--accent, var(--field));
+            padding: 28px 24px;
             text-align: center;
-            border-radius: 12px;
-            box-shadow: 0 3px 10px #ccc;
+            box-shadow: 0 2px 4px rgba(18, 61, 34, 0.06), 0 10px 24px rgba(18, 61, 34, 0.08);
+            transition: transform 0.2s, box-shadow 0.2s;
         }
 
-        .card h2 {
-            color: #176b35;
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 4px 8px rgba(18, 61, 34, 0.08), 0 16px 32px rgba(18, 61, 34, 0.12);
         }
 
-        button {
-            background: #176b35;
-            color: white;
-            border: none;
-            padding: 12px 20px;
-            border-radius: 6px;
-            cursor: pointer;
+        .card.paddy  { --accent: var(--paddy); }
+        .card.maize  { --accent: var(--maize); }
+        .card.cotton { --accent: var(--cotton); }
+
+        .card .icon {
+            font-size: 2.6rem;
+            line-height: 1;
+            margin-bottom: 12px;
         }
 
+        .card h3 {
+            font-size: 1.4rem;
+            color: var(--field-dark);
+        }
+
+        .card p {
+            margin: 8px 0 20px;
+            color: var(--muted);
+            font-size: 0.97rem;
+        }
+
+        /* ---------- My Farmwatch ---------- */
         .options {
+            background: var(--sprout);
             text-align: center;
-            padding: 30px;
+            padding: 44px 5vw 52px;
         }
 
+        .options h2 {
+            font-size: clamp(1.4rem, 3.5vw, 1.9rem);
+            color: var(--field-dark);
+            margin-bottom: 22px;
+        }
+
+        .option-links {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 14px;
+        }
+
+        /* ---------- Footer ---------- */
         footer {
-            background: #176b35;
-            color: white;
+            background: var(--field-dark);
+            color: #d9e7d6;
             text-align: center;
-            padding: 15px;
+            padding: 18px 5vw;
+            font-size: 0.92rem;
+        }
+
+        footer p { margin: 0; }
+
+        @media (max-width: 480px) {
+            header { padding: 14px 4vw; }
+            .option-links .btn { width: 100%; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            * { transition: none !important; }
+            .card:hover { transform: none; }
         }
     </style>
 </head>
@@ -81,58 +231,84 @@
 <body>
 
 <header>
-    <h2>🌱 Farmwatch</h2>
-    <button onclick="logout()">Logout</button>
+    <div class="brand">🌱 Farmwatch</div>
+    <button type="button" id="logoutBtn" class="btn btn-light">Log out</button>
 </header>
 
-<section class="welcome">
-    <h1>Welcome, <span id="customerName">Customer</span>! 🌾</h1>
+<main>
+    <section class="welcome">
+        <h1>Welcome, <span id="customerName">Customer</span>! 🌾</h1>
+        <p>Buy fresh crops directly from the farmers who grow them.</p>
+        <div class="email-pill">Signed in as <span id="customerEmail"></span></div>
+    </section>
 
-    <p>Discover fresh crops directly from farmers.</p>
+    <h2 class="section-title">Explore our crops</h2>
 
-    <p>Email: <span id="customerEmail"></span></p>
-</section>
+    <section class="categories">
+        <article class="card paddy">
+            <div class="icon" aria-hidden="true">🌾</div>
+            <h3>Paddy</h3>
+            <p>Browse paddy from local farmers.</p>
+            <button type="button" class="btn" data-crop="paddy">Explore paddy</button>
+        </article>
 
-<h2 style="text-align:center;">Explore Our Crops</h2>
+        <article class="card maize">
+            <div class="icon" aria-hidden="true">🌽</div>
+            <h3>Maize</h3>
+            <p>Browse maize from local farmers.</p>
+            <button type="button" class="btn" data-crop="maize">Explore maize</button>
+        </article>
 
-<section class="categories">
+        <article class="card cotton">
+            <div class="icon" aria-hidden="true">🌿</div>
+            <h3>Cotton</h3>
+            <p>Browse cotton from local farmers.</p>
+            <button type="button" class="btn" data-crop="cotton">Explore cotton</button>
+        </article>
+    </section>
 
-    <div class="card">
-        <h2>🌾 Paddy</h2>
-        <p>Explore Paddy crops.</p>
-        <button onclick="exploreCrop('paddy')">Explore</button>
-    </div>
-
-    <div class="card">
-        <h2>🌽 Maize</h2>
-        <p>Explore Maize crops.</p>
-        <button onclick="exploreCrop('maize')">Explore</button>
-    </div>
-
-    <div class="card">
-        <h2>🌿 Cotton</h2>
-        <p>Explore Cotton crops.</p>
-        <button onclick="exploreCrop('cotton')">Explore</button>
-    </div>
-
-</section>
-
-<section class="options">
-    <h2>My Farmwatch</h2>
- <button onclick="location.href='customer-crops.html'">🛒 Buy Crops</button>
-<button onclick="location.href='my-orders.html'">📦 My Orders</button>
-<button onclick="location.href='my-profile.html'">👤 My Profile</button>
-</section>
+    <section class="options">
+        <h2>My Farmwatch</h2>
+        <div class="option-links">
+            <a class="btn btn-outline" href="customer-crops.html">🛒 Buy crops</a>
+            <a class="btn btn-outline" href="my-orders.html">📦 My orders</a>
+            <a class="btn btn-outline" href="my-profile.html">👤 My profile</a>
+        </div>
+    </section>
+</main>
 
 <footer>
-    <p>© 2026 Farmwatch | Connecting Farmers and Customers</p>
+    <p>© 2026 Farmwatch | Connecting farmers and customers</p>
 </footer>
-<script type="module" src="customer-dashboad.js"></script>
+
+<!-- Fixed filename typo: dashboad -> dashboard -->
+<script type="module" src="customer-dashboard.js"></script>
+
+<!-- Regular script: works even if the module fails to load -->
 <script>
-function exploreCrop(crop) {
-    window.location.href =
-        "customer-crops.html?crop=" + encodeURIComponent(crop);
-}
+    // Explore buttons
+    document.querySelectorAll("[data-crop]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            window.location.href =
+                "customer-crops.html?crop=" + encodeURIComponent(btn.dataset.crop);
+        });
+    });
+
+    // Logout: uses your logout() from customer-dashboard.js if you expose it
+    // with `window.logout = logout;`, otherwise falls back to clearing the
+    // session and returning to the login page.
+    document.getElementById("logoutBtn").addEventListener("click", function () {
+        if (typeof window.logout === "function") {
+            window.logout();
+            return;
+        }
+        try {
+            localStorage.clear();
+            sessionStorage.clear();
+        } catch (e) { /* storage unavailable */ }
+        window.location.href = "login.html";
+    });
 </script>
+
 </body>
 </html>
